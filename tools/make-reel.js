@@ -20,7 +20,7 @@ function gameHtml(dir) {
     get state() { return state; }, get bodies() { return bodies; }, get blocks() { return blocks; }, get cur() { return cur; },
     get score() { return score; }, get combo() { return combo; }, get H() { return H; }, get launchY() { return launchY; },
     get windAx() { return windAx; }, get aimX() { return aimX; }, set aimX(v) { aimX = v; }, get topTier() { return topTier; },
-    get scale() { return scale; }, get dangerY() { return dangerY; }, get rings() { return rings; } };
+    get scale() { return scale; }, get dangerY() { return dangerY; }, get rings() { return rings; }, get save() { return save; } };
   for (const k of Object.keys(sfx)) { const f = sfx[k]; sfx[k] = (...a) => { (window.__sfx = window.__sfx || []).push([window.__vt, k, a]); return f(...a); }; }
 `;
   const end = src.lastIndexOf('})();');
@@ -37,11 +37,13 @@ function init(seed) {
   window.__q = []; window.__ts = 0; window.__vt = 0;
   window.requestAnimationFrame = cb => { window.__q.push(cb); return window.__q.length; };
   window.cancelAnimationFrame = () => {};
-  window.__tick = (n = 1) => {
+  // ms below 1000/30 gives slow motion, above it fast motion
+  window.__tick = (n = 1, ms = 1000 / 30) => {
     for (let i = 0; i < n; i++) {
-      window.__ts += 1000 / 30; window.__vt = window.__ts / 1000;
+      window.__ts += ms; window.__vt = window.__ts / 1000;
       const q = window.__q; window.__q = [];
       for (const cb of q) cb(window.__ts);
+      if (window.__lin) window.__lin();
       if (window.__bot) window.__bot();
       if (window.__cam) window.__cam();
       const T = window.__T;
