@@ -19,7 +19,8 @@ function gameHtml(dir) {
   window.__T = { startRun, release, TIERS, W, DT, G, DRAG, LAST, liftAt,
     get state() { return state; }, get bodies() { return bodies; }, get blocks() { return blocks; }, get cur() { return cur; },
     get score() { return score; }, get combo() { return combo; }, get H() { return H; }, get launchY() { return launchY; },
-    get windAx() { return windAx; }, get aimX() { return aimX; }, set aimX(v) { aimX = v; }, get topTier() { return topTier; } };
+    get windAx() { return windAx; }, get aimX() { return aimX; }, set aimX(v) { aimX = v; }, get topTier() { return topTier; },
+    get scale() { return scale; }, get dangerY() { return dangerY; }, get rings() { return rings; } };
   for (const k of Object.keys(sfx)) { const f = sfx[k]; sfx[k] = (...a) => { (window.__sfx = window.__sfx || []).push([window.__vt, k, a]); return f(...a); }; }
 `;
   const end = src.lastIndexOf('})();');
@@ -42,8 +43,49 @@ function init(seed) {
       const q = window.__q; window.__q = [];
       for (const cb of q) cb(window.__ts);
       if (window.__bot) window.__bot();
+      if (window.__cam) window.__cam();
+      const T = window.__T;
+      if (T) {
+        // how long the lowest lantern has hung over the danger line (1.8 s loses), and when the run ended
+        let ov = 0; for (const b of T.bodies) ov = Math.max(ov, b.over || 0);
+        if (ov > 0) (window.__ov = window.__ov || []).push([window.__vt, ov]);
+        if (T.state !== 'play' && window.__overAt == null) window.__overAt = window.__vt;
+      }
     }
   };
+}
+
+// a gentle camera: a little zoom on the lantern pile, and a short punch-in on each merge of a chain
+function installCam(cfg) {
+  const f = document.getElementById('field'), T = window.__T;
+  document.getElementById('stage').style.overflow = 'hidden';
+  const st = { ox: null, oy: null, kick: 0, kx: 0, ky: 0 };
+  window.__camCfg = cfg;
+  window.__cam = () => {
+    const c = window.__camCfg, s = T.scale;
+    for (const r of T.rings) if (!r._seen) { r._seen = 1; if (T.combo >= 2) { st.kick = Math.min(c.maxKick, st.kick + c.kick); st.kx = r.x * s; st.ky = r.y * s; } }
+    st.kick *= .9;
+    const w = f.clientWidth, h = f.clientHeight;
+    const tx = st.kick > .01 ? st.kx : w / 2, ty = st.kick > .01 ? st.ky : c.focusY * h;
+    if (st.ox === null) { st.ox = tx; st.oy = ty; }
+    st.ox += (tx - st.ox) * .15; st.oy += (ty - st.oy) * .15;
+    window.__z = c.base + st.kick;
+    f.style.transformOrigin = `${st.ox}px ${st.oy}px`; f.style.transform = `scale(${window.__z})`;
+  };
+}
+
+// numbered drop spots for the "where would you drop it?" freeze frame; game x -> screen through the camera
+function showSpots({ spots, highlight }) {
+  const T = window.__T, f = document.getElementById('field'), rc = f.getBoundingClientRect(), z = window.__z || 1;
+  let el = document.getElementById('reelSpots');
+  if (!el) { el = document.createElement('div'); el.id = 'reelSpots'; el.style.cssText = 'position:fixed;inset:0;z-index:99998;pointer-events:none'; document.body.appendChild(el); }
+  const yTop = rc.top + (T.dangerY - 150) * T.scale * z, yBot = rc.top + (T.dangerY - 10) * T.scale * z;
+  el.innerHTML = spots.map(([n, x]) => {
+    const sx = rc.left + x * T.scale * z, hi = highlight === n, dim = highlight != null && !hi;
+    return `<div style="position:absolute;left:${sx - 1}px;top:${yTop}px;height:${yBot - yTop}px;border-left:2px dashed rgba(255,255,255,${dim ? .15 : .55})"></div>` +
+      `<div style="position:absolute;left:${sx - 19}px;top:${yBot - 4}px;width:38px;height:38px;border-radius:50%;` +
+      `background:${hi ? '#ffd27a' : dim ? 'rgba(255,255,255,.25)' : '#fff'};color:#1a1033;font:700 22px/38px Figtree,system-ui;text-align:center">${n}</div>`;
+  }).join('');
 }
 
 // the bot from tuning/sim.js, plus a visible, eased aim before each launch
@@ -92,6 +134,7 @@ function installBot(cfg) {
         if (Math.random() < .3 && Math.abs(to - from) > 30) st.legs.push([to + Math.sign(to - from) * R(10, 28), R(7, 12) | 0]);
         st.legs.push([to, R(6, 14) | 0]);
         st.from = from; [st.to, st.len] = st.legs.shift(); st.phase = 'aim'; st.n = 0;
+        (window.__aims = window.__aims || []).push([window.__vt, to, T.cur]);
       }
     } else if (st.phase === 'aim') {
       st.n++;
@@ -195,7 +238,7 @@ function music(SR, n, seconds, gameEnd) {
   return out;
 }
 
-function renderAudio(events, seconds, gameEnd = seconds) {
+function renderAudio(events, seconds, gameEnd = seconds, mix = { music: 1, sfx: .45 }) {
   const SR = 44100, n = Math.ceil(seconds * SR), buf = new Float32Array(n);
   const wave = (type, ph) => type === 'sine' ? Math.sin(ph) : type === 'triangle' ? 2 / Math.PI * Math.asin(Math.sin(ph)) : Math.sign(Math.sin(ph));
   function blip(t0, f, dur, type, vol, slideTo) {
@@ -231,7 +274,7 @@ function renderAudio(events, seconds, gameEnd = seconds) {
   // sound effects sit under the music
   let sp = 0; for (const v of buf) sp = Math.max(sp, Math.abs(v));
   const mus = music(SR, n, seconds, gameEnd);
-  for (let i = 0; i < n; i++) buf[i] = mus[i] + (sp ? buf[i] / sp * .45 : 0);
+  for (let i = 0; i < n; i++) buf[i] = mus[i] * mix.music + (sp ? buf[i] / sp * mix.sfx : 0);
   let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v));
   const gain = peak > 0 ? .85 / peak : 1;
   const wav = Buffer.alloc(44 + n * 2);
@@ -378,4 +421,5 @@ async function main() {
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('wrote', mp4, seconds.toFixed(1) + 's');
 }
-main().catch(e => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
+module.exports = { gameHtml, init, installBot, installCam, showSpots, setOverlay, caption, endCard, renderAudio, FPS, VW, VH, DSF, OUT, ICON, ffmpeg, chromium };
