@@ -250,6 +250,13 @@ const REELS = {
     captions: (len) => [[0, 4, caption('wait for it')]],
     end: ['Free on iPhone', '']
   },
+  // the payoff first: the clip opens a moment before the longest chain, then a little more play
+  combo2: {
+    mode: 'free', seeds: [11, 23, 37, 41, 59, 71, 83, 97, 101, 113, 127, 139, 151, 163], search: 3000, clip: 6, endCard: 1.5,
+    pick: 'chainStart', lead: .6,
+    captions: () => [[0, 3.5, caption('how long can a chain go?', 62)]],
+    end: ['Free on iPhone', '']
+  },
   daily: {
     mode: 'daily', date: '2026-12-01', seeds: [5, 17, 29, 43], search: 2400, clip: 11, endCard: 3,
     pick: 'combo',
@@ -315,10 +322,14 @@ async function main() {
       continue;
     }
     const merges = log.filter(e => e[1] === 'merge');
+    let chain0 = 0;
     for (const [t, , [tier, c]] of merges) {
+      if (c === 1) chain0 = t;
       const s = c * 10 + tier;
-      if (t < reel.clip - 2) continue;
-      if (!best || s > best.score) best = { seed, start: t + 1.6 - reel.clip, score: s, combo: c, tier };
+      // 'chainStart' opens the clip just before the chain begins; 'combo' ends the clip just after it
+      const start = reel.pick === 'chainStart' ? chain0 - (reel.lead || .8) : t + 1.6 - reel.clip;
+      if (start < 1) continue;
+      if (!best || s > best.score) best = { seed, start, score: s, combo: c, tier, chainSecs: +(t - chain0).toFixed(1) };
     }
     console.log(`seed ${seed}: best combo so far ${best ? best.combo : '-'} (top tier ${top})`);
   }
