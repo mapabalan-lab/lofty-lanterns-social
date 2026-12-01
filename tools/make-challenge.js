@@ -95,9 +95,7 @@ async function chain(browser, file, tmp) {
   let { ctx, page } = await open(browser, file);
   await page.evaluate(() => { window.__adDebug.launch(window.__adDebug.info.x); window.__sfx = []; });
   for (let i = 0; i < 200 && !(await page.evaluate(() => (window.__sfx || []).some(e => e[1] === 'merge'))); i++) await page.evaluate(() => window.__tick(1));
-  const ticksToMerge = await page.evaluate(() => Math.round(window.__sfx.find(e => e[1] === 'merge')[0] * 30 - window.__vt * 30)) ;
   const vtMerge = await page.evaluate(() => window.__sfx.find(e => e[1] === 'merge')[0]);
-  const vtLaunch = await page.evaluate(() => window.__vt) - (await page.evaluate(() => window.__vt) - vtMerge) - 0; // (for the log)
   await ctx.close();
   // then the same run again (the clock and random numbers are the same), starting the clip just before that touch
   ({ ctx, page } = await open(browser, file));
@@ -112,9 +110,61 @@ async function chain(browser, file, tmp) {
   merges = clip.events.filter(e => e[1] === 'merge').length;
   await clip.play(.3);
   await clip.play(2.4, () => say(end));
-  console.log(`chain: ${merges} merges from one launch (first touch ${vtMerge.toFixed(2)} s in, ${ticksToMerge} frames)`);
+  console.log(`chain: ${merges} merges from one launch (first touch ${vtMerge.toFixed(2)} s in)`);
   clip.encode('watch-the-chain'); await ctx.close();
-  void vtLaunch;
+}
+
+// a small label under the on-screen text, for "Shot 1" / "Shot 2"
+const tag = (text, good) => `<div style="position:absolute;top:21%;left:0;right:0;display:flex;justify-content:center"><span style="font:700 19px/1 Figtree,system-ui;` +
+  `color:#1a1033;background:${good == null ? '#fff' : good ? '#9be89b' : '#ffb3a8'};padding:7px 14px;border-radius:14px">${text}</span></div>`;
+
+// 04 Two different shots: the same board twice; a launch that misses its match, then the one that lands
+async function shots(browser, file, tmp) {
+  let { ctx, page } = await open(browser, file);
+  const r = await page.evaluate(() => { const d = window.__adDebug, o = []; for (let x = 140; x <= 200; x += 4) o.push({ x, ...d.trial(x) }); return o; });
+  const miss = r.find(t => t.merges <= 1 && !t.clear) || r[0];
+  const hit = await page.evaluate(() => window.__adDebug.info.x);
+  console.log(`shot 1 at x=${miss.x} (${miss.merges} merge), shot 2 at x=${hit}`);
+  const clip = new Clip(path.join(tmp, 'shots'), page), top = 'Same board. Two very different shots.';
+  await clip.play(2.2, () => say(top) + tag('Shot 1'));
+  await page.evaluate(x => window.__adDebug.launch(x), miss.x);
+  await clip.play(3.2, () => say(top) + tag('Shot 1: missed its match', false));
+  await ctx.close();
+  ({ ctx, page } = await open(browser, file)); clip.page = page; clip.shown = null;
+  await clip.play(1.2, () => say(top) + tag('Shot 2'));
+  await page.evaluate(x => window.__adDebug.launch(x), hit);
+  await clip.play(9, () => say(top) + tag('Shot 2: landed', true), settled);
+  await clip.play(1.6, () => say(top) + tag('Shot 2: landed', true));
+  clip.encode('two-shots'); await ctx.close();
+}
+
+// 05 Beat this score: a whole five-launch round on the challenge board and the real final score.
+// The first launch goes where the hand points; after that, at the lowest lantern of the same size (a plain rule,
+// no searching ahead), the way a casual player would.
+async function score(browser, file, tmp) {
+  const { ctx, page } = await open(browser, file), clip = new Clip(path.join(tmp, 'score'), page);
+  const aim = () => {
+    const T = window.__T, c = T.cur, same = T.bodies.filter(b => b.tier === c).sort((a, b) => (b.y + b.r) - (a.y + a.r));
+    const up = T.bodies.filter(b => b.tier === c + 1).sort((a, b) => (b.y + b.r) - (a.y + a.r));
+    const t = same[0] || up[0];
+    return t ? Math.max(20, Math.min(380, t.x)) : 200;
+  };
+  const hook = 'Can you beat this score in five launches?';
+  await clip.play(2.4, () => say(hook));
+  for (let i = 0; i < 5; i++) {
+    // wait until a lantern is ready, with a short human pause
+    await clip.play(4, () => i === 0 ? say(hook) : '', () => window.__T.cur !== null);
+    if (i > 0) await clip.play(.35);
+    const x = i === 0 ? await page.evaluate(() => window.__adDebug.info.x) : await page.evaluate(aim);
+    await page.evaluate(x => window.__adDebug.launch(x), x);
+  }
+  await clip.play(12, () => '', () => !document.getElementById('endcard').hidden);
+  await clip.play(.6);
+  const s = await page.evaluate(() => ({ score: window.__T.score, title: document.getElementById('endTitle').textContent }));
+  await clip.play(2.6);
+  console.log(`round: ${s.title} ${s.score} points`);
+  fs.writeFileSync(path.join(OUT, 'beat-this-score.score.txt'), String(s.score));
+  clip.encode('beat-this-score'); await ctx.close();
 }
 
 // two playable aim points, one each side: the launch that sets off the most merges and leaves the line clear
@@ -192,7 +242,7 @@ function slideVideo(jpg, track, start) {
 async function main() {
   const what = process.argv[2];
   if (what === 'story') {
-    storyCut('save-the-sky'); storyCut('watch-the-chain');
+    storyCut('save-the-sky'); storyCut('watch-the-chain'); storyCut('beat-this-score');
     slideVideo(path.join(STORY_OUT, '03-pick-your-shot-1.jpg'), 'lilis-dream.mp3', 16.5);
     slideVideo(path.join(STORY_OUT, '03-pick-your-shot-2.jpg'), 'happy-funny-adventure.mp3', 14);
     return;
@@ -203,6 +253,8 @@ async function main() {
   try {
     if (what === 'save') await save(browser, file, tmp);
     else if (what === 'chain') await chain(browser, file, tmp);
+    else if (what === 'shots') await shots(browser, file, tmp);
+    else if (what === 'score') await score(browser, file, tmp);
     else if (what === 'poll') await poll(browser, file);
     else if (what === 'frame') {
       const { ctx, page } = await open(browser, file);

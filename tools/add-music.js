@@ -13,6 +13,8 @@ const MUSIC = path.join(R.OUT, '..', 'music');
 const PICKS = {                         // chosen 1 Dec 2026
   'save-the-sky': 'light-adventure.mp3',          // post 01 (make-challenge.js)
   'watch-the-chain': 'chillhop-coffee-shop.mp3',  // post 02
+  'two-shots': 'lilis-dream.mp3',                 // post 04
+  'beat-this-score': 'happy-funny-adventure.mp3', // post 05
   moon: 'lilis-dream.mp3',
   close: 'chillhop-coffee-shop.mp3',
   which: 'light-adventure.mp3',
