@@ -236,7 +236,8 @@ async function montage(browser, file, tmp) {
   const seconds = clip.idx / FPS;
   const music = beatTrack(seconds, drop, clip.cuts);
   const sfx = sfxOnly(clip.events, seconds);
-  clip.encode('montage', floatToWav(mixTo(music, sfx, .85, .55)));
+  // the beat track only with --music (see make-reel.js); otherwise game sounds alone, for Instagram's music library
+  clip.encode('montage', floatToWav(process.argv.includes('--music') ? mixTo(music, sfx, .85, .55) : mixTo(music, sfx, 0, .7)));
 }
 
 async function pip(browser, file, tmp) {

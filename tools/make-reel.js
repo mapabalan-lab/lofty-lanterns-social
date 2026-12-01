@@ -240,7 +240,11 @@ function music(SR, n, seconds, gameEnd) {
   return out;
 }
 
+// Reels go out with the game's own sounds only and a song from Instagram's music library is added in the app
+// (decided 1 Dec 2026: the music written here wasn't good enough). --music puts the old music bed back.
+const WITH_MUSIC = process.argv.includes('--music');
 function renderAudio(events, seconds, gameEnd = seconds, mix = { music: 1, sfx: .45 }) {
+  if (!WITH_MUSIC) mix = { music: 0, sfx: 1 };
   const SR = 44100, n = Math.ceil(seconds * SR), buf = new Float32Array(n);
   const wave = (type, ph) => type === 'sine' ? Math.sin(ph) : type === 'triangle' ? 2 / Math.PI * Math.asin(Math.sin(ph)) : Math.sign(Math.sin(ph));
   function blip(t0, f, dur, type, vol, slideTo) {

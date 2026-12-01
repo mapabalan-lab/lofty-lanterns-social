@@ -16,7 +16,10 @@ Needs Microsoft Edge and Node. Once: `cd tools` then `npm install` (on this PC p
 node make-reel.js combo|combo2|daily|moon     # calm gameplay Reels (round 1)
 node make-reels-v2.js close|which|lost        # tension Reels (round 2); which also writes which-answer
 node make-reel.js <name> --audio              # rebuild only the sound of a round-1 Reel
+node no-music.js <name> ...                   # any Reel again with game sounds only: reels/<name>-nomusic.mp4
 ```
+
+**Music (since 1 Dec 2026):** the music bed written in code wasn't good enough, so Reels now go out with the game's own sounds only and a song from **Instagram's music library** is added in the Instagram app. All recorders leave the music out unless given `--music`. Because Buffer can't add Instagram music, schedule these Reels in Buffer as **reminders** (`schedulingType: notification`): at the time, Buffer notifies the phone, you open the Reel in Instagram, tap the music button, pick a song, and post.
 
 How it works:
 1. The game file (`C:/Users/mapab/Latern Rise/lantern-rise.html`, or `GAME_HTML`) is loaded in headless Edge with a small hook that exposes game state and logs every sound effect.
@@ -24,7 +27,7 @@ How it works:
 3. A bot (from the game's tuning harness) plays like a person: uneven pauses, now and then a long think, aim that sometimes overshoots and is pulled back.
 4. The recorder plays many seeds fast to find the moment it wants (biggest chain, a near-miss over the danger line, a game over), then replays that run frame by frame and screenshots it at 1080x1920.
 5. A gentle camera zooms a little on the lantern pile and punches in on each merge of a chain (round 2).
-6. Sound: the game's own merge, drop and game-over sounds rebuilt from its recipe, over a lo-fi bed written in code (E major, 84 bpm, electric piano, pad, bass, soft drums, tape hiss). Nothing is sampled or licensed.
+6. Sound: the game's own merge, drop and game-over sounds rebuilt from its recipe, Nothing is sampled or licensed. (With `--music`, also a lo-fi bed written in code: E major, 84 bpm, electric piano, pad, bass, soft drums, tape hiss.)
 7. ffmpeg (from `ffmpeg-static`) encodes H.264 + AAC with fast start, ready for Instagram.
 
 Rules: captions say only what is true, and the Reels are played by a bot, so posts never claim a person played. On-screen text is plain white on a dark box. Instagram library music can't be added through Buffer.
