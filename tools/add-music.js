@@ -15,6 +15,10 @@ const PICKS = {                         // chosen 1 Dec 2026
   'watch-the-chain': 'chillhop-coffee-shop.mp3',  // post 02
   'two-shots': 'lilis-dream.mp3',                 // post 04
   'beat-this-score': 'happy-funny-adventure.mp3', // post 05
+  'spark-to-moon': 'lilis-dream.mp3',             // post 06 (make-queue.js)
+  'float-up': 'chillhop-coffee-shop.mp3',         // post 07
+  'choose-your-sky': 'light-adventure.mp3',       // post 09
+  'daily-2026-12-16': 'happy-funny-adventure.mp3', // post 10
   moon: 'lilis-dream.mp3',
   close: 'chillhop-coffee-shop.mp3',
   which: 'light-adventure.mp3',
