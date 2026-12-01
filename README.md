@@ -17,7 +17,11 @@ node make-reel.js combo|combo2|daily|moon     # calm gameplay Reels (round 1)
 node make-reels-v2.js close|which|lost        # tension Reels (round 2); which also writes which-answer
 node make-reel.js <name> --audio              # rebuild only the sound of a round-1 Reel
 node no-music.js <name> ...                   # any Reel again with game sounds only: reels/<name>-nomusic.mp4
+node make-challenge.js save|chain|poll|story  # posts 01-03 (five-launch challenge), recorded from the browser demo
+node add-music.js [name [track.mp3 [start]]]  # put a licensed track (music/, see LICENSES.md) under a Reel
 ```
+
+Posts 01-03 (captions, sticker text, tracking links): `lofty-lanterns/posts-01-03.md`. They are recorded from the game repo's `dist/playable/try-preview.html` (run `node tools/make-playable.js` there first), so the footage is the same board the demo gives every visitor.
 
 **Music (since 1 Dec 2026):** the music bed written in code wasn't good enough, so Reels now go out with the game's own sounds only and a song from **Instagram's music library** is added in the Instagram app. All recorders leave the music out unless given `--music`. Because Buffer can't add Instagram music, schedule these Reels in Buffer as **reminders** (`schedulingType: notification`): at the time, Buffer notifies the phone, you open the Reel in Instagram, tap the music button, pick a song, and post.
 
